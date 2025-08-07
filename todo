@@ -1,0 +1,157 @@
+import React, { useState, useEffect } from 'react';
+import { StyleSheet, Text, View, TextInput, TouchableOpacity, FlatList,  Alert } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { StatusBar } from 'expo-status-bar';
+
+const STORAGE_KEY = '@todos';
+
+export default function App() {
+  const [todo, setTodo] = useState('');
+  const [todos, setTodos] = useState([]);
+  const [isEditing, setIsEditing] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+
+  useEffect(() => {
+    loadTodos();
+  }, []);
+
+  useEffect(() => {
+    saveTodos(todos);
+  }, [todos]);
+
+  const loadTodos = async () => {
+    try {
+      const jsonValue = await AsyncStorage.getItem(STORAGE_KEY);
+      if (jsonValue != null) {
+        setTodos(JSON.parse(jsonValue));
+      }
+    } catch (e) {
+      console.error('Failed to load todos:', e);
+    }
+  };
+
+  const saveTodos = async (items) => {
+    try {
+      const jsonValue = JSON.stringify(items);
+      await AsyncStorage.setItem(STORAGE_KEY, jsonValue);
+    } catch (e) {
+      console.error('Failed to save todos:', e);
+    }
+  };
+
+  const handleAddOrEdit = () => {
+    if (!todo.trim()) {
+      Alert.alert('Error', 'กรุณากรอกรายการ');
+      return;
+    }
+    if (isEditing) {
+      setTodos(prev => prev.map(item => item.id === editingId ? { ...item, text: todo } : item));
+      setIsEditing(false);
+      setEditingId(null);
+    } else {
+      const newItem = { id: Date.now().toString(), text: todo };
+      setTodos(prev => [newItem, ...prev]);
+    }
+    setTodo('');
+  };
+
+  const handleEdit = (id, text) => {
+    setTodo(text);
+    setIsEditing(true);
+    setEditingId(id);
+  };
+
+  const handleDelete = (id) => {
+    Alert.alert('Confirm', 'คุณแน่ใจว่าต้องการลบหรือไม่?', [
+      { text: 'ยกเลิก', style: 'cancel' },
+      { text: 'ลบ', style: 'destructive', onPress: () => setTodos(prev => prev.filter(item => item.id !== id)) }
+    ]);
+  };
+
+  const renderItem = ({ item }) => (
+    <View style={styles.todoItem}>
+      <Text>{item.text}</Text>
+      <View style={styles.buttons}>
+        <TouchableOpacity onPress={() => handleEdit(item.id, item.text)}>
+          <Text style={styles.edit}>Edit</Text>
+        </TouchableOpacity>
+        <TouchableOpacity onPress={() => handleDelete(item.id)}>
+          <Text style={styles.delete}>Delete</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+
+  return (
+    <View style={styles.container}>
+      <Text style={styles.title}>To-Do List</Text>
+      <TextInput
+        style={styles.input}
+        placeholder="เพิ่มสิ่งที่ต้องทำ..."
+        value={todo}
+        onChangeText={setTodo}
+      />
+      <TouchableOpacity style={styles.button} onPress={handleAddOrEdit}>
+        <Text style={styles.buttonText}>{isEditing ? 'บันทึก' : 'เพิ่ม'}</Text>
+      </TouchableOpacity>
+
+      <FlatList
+        data={todos}
+        keyExtractor={item => item.id}
+        renderItem={renderItem}
+      />
+
+      <StatusBar style="auto" />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  title: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    marginBottom: 20,
+  },
+  input: {
+    width: '100%',
+    borderWidth: 1,
+    padding: 10,
+    marginBottom: 10,
+    borderRadius: 5,
+  },
+  button: {
+    backgroundColor: '#28a745',
+    padding: 10,
+    borderRadius: 5,
+    marginBottom: 20,
+  },
+  buttonText: {
+    color: 'white',
+  },
+  todoItem: {
+    width: '100%',
+    padding: 10,
+    borderBottomWidth: 1,
+    borderColor: '#ccc',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  buttons: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  edit: {
+    color: 'blue',
+    marginRight: 10,
+  },
+  delete: {
+    color: 'red',
+  },
+});
